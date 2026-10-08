@@ -45,26 +45,26 @@ sequenceDiagram
     actor IPVU as IPVU (Trabajadora Social / Data Entry)
     participant Front as Sistema Web (Frontend)
     participant API as Microservicio FastAPI (Backend)
-    participant Engine as Motor OCR & Auditoría Lógica
+    participant Engine as Motor OCR y Auditoría Lógica
 
     rect rgb(240, 248, 255)
-    note over IPVU, Engine: FASE 1: LECTURA Y AUTOCOMPLETADO
-    IPVU->>Front: 1. Adjunta DDJJ física (PDF o Imagen PNG, JPG, JPEG)
-    Front->>API: 2. POST /autocompletar-ddjj (multipart/form-data)
-    API->>Engine: Procesa bytes en RAM (PDFPlumber/PyMuPDF para PDF; EasyOCR/Pillow para imágenes)
+    Note over IPVU, Engine: FASE 1: LECTURA Y AUTOCOMPLETADO
+    IPVU->>Front: Adjunta DDJJ física (PDF o Imagen PNG, JPG, JPEG)
+    Front->>API: POST /autocompletar-ddjj (multipart/form-data)
+    API->>Engine: Procesa bytes en RAM (PDFPlumber/PyMuPDF o EasyOCR/Pillow)
     Engine-->>API: Diccionario normalizado y validado
-    API-->>Front: 3. JSON con DatosDDJJ
-    Front->>IPVU: 4. Autocompleta los casilleros en pantalla
+    API-->>Front: JSON con DatosDDJJ
+    Front->>IPVU: Autocompleta los casilleros en pantalla
     end
 
     rect rgb(255, 245, 238)
-    note over IPVU, Engine: FASE 2: AUDITORÍA Y SEMÁFORO
-    IPVU->>Front: 5. Carga Informe Social presencial y hace clic en 'Guardar'
-    Front->>API: 6. POST /evaluar-semaforo (JSON PeticionSemaforo)
+    Note over IPVU, Engine: FASE 2: AUDITORÍA Y SEMÁFORO
+    IPVU->>Front: Carga Informe Social presencial y hace clic en 'Guardar'
+    Front->>API: POST /evaluar-semaforo (JSON PeticionSemaforo)
     API->>Engine: Evalúa reglas lógicas de discrepancia
     Engine-->>API: Semáforo (VERDE/AMARILLO/ROJO) + desglose
-    API-->>Front: 7. JSON con EvaluacionResponse
-    Front->>IPVU: 8. Muestra tarjeta del semáforo con detalle de alertas
+    API-->>Front: JSON con EvaluacionResponse
+    Front->>IPVU: Muestra tarjeta del semáforo con detalle de alertas
     end
 ```
 
