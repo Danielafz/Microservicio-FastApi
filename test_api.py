@@ -72,24 +72,48 @@ if __name__ == "__main__":
     # FASE 1: AUTOCOMPLETAR DDJJ (POST /autocompletar-ddjj)
     # -------------------------------------------------------------
     print("\n" + "-" * 65)
-    print("FASE 1: Enviando PDF de DDJJ generado en memoria para autocompletar...")
+    print("FASE 1A: Enviando PDF de DDJJ generado en memoria...")
     print("-" * 65)
 
     pdf_bytes = crear_pdf_ddjj_en_memoria()
-    archivos = {
+    archivos_pdf = {
         "archivo": ("ddjj_prueba.pdf", io.BytesIO(pdf_bytes), "application/pdf")
     }
 
-    resp_ocr = requests.post(f"{BASE_URL}/autocompletar-ddjj", files=archivos)
+    resp_ocr = requests.post(f"{BASE_URL}/autocompletar-ddjj", files=archivos_pdf)
 
-    print(f"Código HTTP recibido: {resp_ocr.status_code}")
+    print(f"Código HTTP recibido (PDF): {resp_ocr.status_code}")
     if resp_ocr.status_code != 200:
-        print(f"Error en OCR: {resp_ocr.text}")
+        print(f"Error en OCR PDF: {resp_ocr.text}")
         exit(1)
 
     datos_ddjj = resp_ocr.json()
-    print("Datos extraídos de DDJJ (JSON):")
+    print("Datos extraídos de DDJJ PDF (JSON):")
     print(json.dumps(datos_ddjj, indent=2, ensure_ascii=False))
+
+    print("\n" + "-" * 65)
+    print("FASE 1B: Enviando Imagen PNG de DDJJ generada en memoria...")
+    print("-" * 65)
+    try:
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", (800, 600), color=(255, 255, 255))
+        d = ImageDraw.Draw(img)
+        d.text((30, 30), "DDJJ N: 12345\nNOMBRE TITULAR: Carlos Morales\nDNI TITULAR: 34567890\nDOMICILIO: Calle Libertad 742\nDISCAPACIDAD: NO", fill=(0, 0, 0))
+        buf_img = io.BytesIO()
+        img.save(buf_img, format="PNG")
+        buf_img.seek(0)
+        archivos_png = {
+            "archivo": ("ddjj_prueba.png", buf_img, "image/png")
+        }
+        resp_img = requests.post(f"{BASE_URL}/autocompletar-ddjj", files=archivos_png)
+        print(f"Código HTTP recibido (PNG): {resp_img.status_code}")
+        if resp_img.status_code == 200:
+            print("Datos extraídos de Imagen PNG (JSON):")
+            print(json.dumps(resp_img.json(), indent=2, ensure_ascii=False))
+        else:
+            print(f"Advertencia/Error en OCR Imagen: {resp_img.text}")
+    except Exception as ex_img:
+        print(f"Omitiendo prueba de imagen por: {ex_img}")
 
     # -------------------------------------------------------------
     # FASE 2: AUDITORÍA FINAL (POST /evaluar-semaforo)

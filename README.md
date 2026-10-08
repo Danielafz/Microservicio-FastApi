@@ -125,14 +125,14 @@ Permite verificar la disponibilidad operativa del microservicio y monitoreo de u
 ---
 
 ### POST `/autocompletar-ddjj` (Fase 1)
-Recibe el documento de la Declaración Jurada, aplica el pipeline de lectura óptica y devuelve los campos estructurados.
+Recibe el documento de la Declaración Jurada (PDF o Imagen), aplica el pipeline de lectura óptica en memoria y devuelve los campos estructurados.
 
 - **Content-Type**: `multipart/form-data`
 - **Parámetros**:
-  - `archivo` (o alias `file`): Archivo binario con extensión `.pdf` (`application/pdf`).
+  - `archivo` (o alias `file`): Archivo binario con formato admitido: PDF (`.pdf`), PNG (`.png`), JPG (`.jpg`) o JPEG (`.jpeg`).
 - **Códigos de respuesta**:
   - `200 OK`: Extracción completada exitosamente.
-  - `400 Bad Request`: Archivo vacío o formato no soportado (distinto a PDF).
+  - `400 Bad Request`: Archivo vacío o formato no permitido (distinto a `.pdf`, `.png`, `.jpg`, `.jpeg`).
   - `500 Internal Server Error`: Fallo interno durante la rasterización o el OCR.
 
 - **Ejemplo de Respuesta (`DatosDDJJ`)**:

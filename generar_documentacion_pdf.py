@@ -351,8 +351,8 @@ def generar_pdf(ruta_salida="Documentacion_API_IPVU.pdf"):
         ],
         [
             Paragraph("<b>POST</b><br/><code>/autocompletar-ddjj</code>", estilo_cuerpo),
-            Paragraph("<b>multipart/form-data</b><br/>Campo: <code>archivo</code> (o alias <code>file</code>).<br/>Tipo: Documento PDF binario.", estilo_cuerpo),
-            Paragraph("<b>200 OK:</b> Modelo <code>DatosDDJJ</code> (JSON extraído y validado).<br/><b>400 Bad Request:</b> Archivo no PDF o vacío (0 bytes).<br/><b>500 Internal Error:</b> Fallo de rasterización u OCR.", estilo_cuerpo)
+            Paragraph("<b>multipart/form-data</b><br/>Campo: <code>archivo</code> (o alias <code>file</code>).<br/>Formatos: PDF, PNG, JPG, JPEG.", estilo_cuerpo),
+            Paragraph("<b>200 OK:</b> Modelo <code>DatosDDJJ</code> (JSON extraído y validado).<br/><b>400 Bad Request:</b> Formato no admitido o archivo vacío (0 bytes).<br/><b>500 Internal Error:</b> Fallo de rasterización u OCR.", estilo_cuerpo)
         ],
         [
             Paragraph("<b>POST</b><br/><code>/evaluar-semaforo</code>", estilo_cuerpo),

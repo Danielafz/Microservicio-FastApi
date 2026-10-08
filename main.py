@@ -2,7 +2,7 @@ from fastapi import FastAPI, UploadFile, File, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from schemas import DatosDDJJ, PeticionSemaforo, EvaluacionResponse
-from procesamiento import procesar_pdf_ddjj, comparar_expediente
+from procesamiento import procesar_documento_ddjj, procesar_pdf_ddjj, comparar_expediente
 
 # =============================================================================
 # INICIALIZACIÓN DE LA APLICACIÓN FASTAPI
@@ -26,6 +26,13 @@ app.add_middleware(
 
 
 # =============================================================================
+# CONSTANTES DE FORMATOS VÁLIDOS
+# =============================================================================
+FORMATOS_PERMITIDOS = (".pdf", ".png", ".jpg", ".jpeg")
+MIME_PERMITIDOS = {"application/pdf", "image/png", "image/jpeg", "image/jpg"}
+
+
+# =============================================================================
 # ENDPOINT DE SALUD (HEALTH CHECK)
 # =============================================================================
 @app.get("/", tags=["Salud"])
@@ -45,30 +52,37 @@ def estado_servidor():
     "/autocompletar-ddjj",
     response_model=DatosDDJJ,
     tags=["Fase 1 - Extracción"],
-    summary="Extraer datos de DDJJ a partir del archivo PDF subido"
+    summary="Extraer datos de DDJJ a partir del archivo subido (PDF, PNG, JPG, JPEG)"
 )
 async def autocompletar_ddjj(
-    archivo: UploadFile = File(None, description="Archivo PDF de la Declaración Jurada"),
-    file: UploadFile = File(None, description="Alias para el archivo PDF")
+    archivo: UploadFile = File(None, description="Archivo del documento (PDF, PNG, JPG, JPEG)"),
+    file: UploadFile = File(None, description="Alias para el archivo subido")
 ):
     """
-    Recibe un archivo PDF (multipart/form-data), procesa sus bytes con el
-    extractor óptico y agente validador, y retorna el objeto DatosDDJJ.
+    Recibe un documento de Declaración Jurada en formato PDF o Imagen (.png, .jpg, .jpeg)
+    vía multipart/form-data. Procesa el contenido en memoria con OCR y el agente validador,
+    retornando el modelo normalizado DatosDDJJ.
     """
     archivo_subido = archivo or file
     if not archivo_subido:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Debe adjuntar un archivo PDF en el campo 'archivo' del formulario."
+            detail="Debe adjuntar un archivo en el campo 'archivo' del formulario."
         )
 
-    nombre = archivo_subido.filename or ""
-    content_type = archivo_subido.content_type or ""
+    nombre = (archivo_subido.filename or "").lower().strip()
+    content_type = (archivo_subido.content_type or "").lower().strip()
 
-    if not (nombre.lower().endswith(".pdf") or content_type == "application/pdf"):
+    es_ext_valida = any(nombre.endswith(ext) for ext in FORMATOS_PERMITIDOS)
+    es_mime_valido = content_type in MIME_PERMITIDOS
+
+    if not (es_ext_valida or es_mime_valido):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Formato de archivo inválido. El documento debe ser obligatoriamente un archivo PDF (.pdf)."
+            detail=(
+                "Formato de archivo inválido. Los formatos permitidos son: "
+                "PDF (.pdf), PNG (.png), JPG (.jpg) y JPEG (.jpeg)."
+            )
         )
 
     try:
@@ -76,10 +90,10 @@ async def autocompletar_ddjj(
         if not contenido_bytes:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="El archivo PDF enviado se encuentra vacío (0 bytes)."
+                detail="El archivo enviado se encuentra vacío (0 bytes)."
             )
 
-        datos_ddjj = procesar_pdf_ddjj(contenido_bytes)
+        datos_ddjj = procesar_documento_ddjj(contenido_bytes, filename=nombre)
         return datos_ddjj
 
     except HTTPException:
@@ -87,7 +101,7 @@ async def autocompletar_ddjj(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Fallo durante el procesamiento del archivo PDF: {str(e)}"
+            detail=f"Fallo durante el procesamiento del documento: {str(e)}"
         )
 
 

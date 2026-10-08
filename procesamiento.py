@@ -1,10 +1,20 @@
+import io
+import re
 from typing import List, Tuple, Optional
+import numpy as np
+from PIL import Image
+
 from schemas import DatosDDJJ, DatosInformeSocial, Inconsistencia
 
 # =============================================================================
 # IMPORTACIÓN DE MÓDULOS LEGACY DESDE SRC/
 # =============================================================================
-from src.extraction.extractor_ddjj import extraer_ddjj
+from src.extraction.extractor_ddjj import (
+    extraer_ddjj,
+    get_easyocr_reader,
+    limpiar_dni,
+    limpiar_monto
+)
 
 try:
     from src.audit.agente_validador import validar_datos
@@ -16,20 +26,145 @@ except ImportError:
 
 
 # =============================================================================
-# FASE 1: PROCESAMIENTO Y EXTRACCIÓN DE LA DDJJ
+# EXTRACCIÓN DIRECTA PARA IMÁGENES (PNG, JPG, JPEG)
 # =============================================================================
-def procesar_pdf_ddjj(contenido_bytes: bytes) -> DatosDDJJ:
+def _extraer_campos_de_texto(texto: str) -> dict:
+    """Extrae los campos de la DDJJ a partir del texto plano reconocido por OCR."""
+    datos = {
+        "dj_numero": None,
+        "fecha_inscripcion": None,
+        "nombre_titular": None,
+        "dni_titular": None,
+        "domicilio": None,
+        "integrantes": [],
+        "cantidad_integrantes": 0,
+        "ingresos_total": 0.0,
+        "discapacidad": "NO"
+    }
+
+    # 1. DJ N°
+    m_dj = re.search(r"DDJJ\s*(?:N[°o]?:?|N:?|N)?\s*(\d+)", texto, re.IGNORECASE)
+    if m_dj:
+        datos["dj_numero"] = m_dj.group(1).strip()
+
+    # 1.1 Fecha de Inscripción
+    fecha_encontrada = None
+    patron_fecha = r"(\d{1,2}\s*[-/\.]\s*\d{1,2}\s*[-/\.]\s*\d{2,4})"
+    m1 = re.search(r"(?:FECHA.*INSCRIPCI[OÓ]N|INSCRIPTO.*EL|ALTA)[:\s]*" + patron_fecha, texto, re.IGNORECASE)
+    if m1:
+        fecha_encontrada = m1.group(1)
+    if not fecha_encontrada:
+        m2 = re.search(r"FECHA[:\s]*" + patron_fecha, texto, re.IGNORECASE)
+        if m2:
+            fecha_encontrada = m2.group(1)
+    if not fecha_encontrada:
+        m3 = re.search(r"\b" + patron_fecha + r"\b", texto)
+        if m3:
+            fecha_encontrada = m3.group(1)
+
+    if fecha_encontrada:
+        fecha_limpia = re.sub(r"\s*", "", fecha_encontrada)
+        fecha_limpia = re.sub(r"[\.\-]", "/", fecha_limpia)
+        datos["fecha_inscripcion"] = fecha_limpia
+
+    # 2. Nombre Titular
+    m_nom = re.search(r"NOMBRE\s+TITULAR[:\s]*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_nom:
+        nom = m_nom.group(1).strip()
+        nom = re.sub(r"(?:DNI|CELULAR|TEL|DOMICILIO|FECHA|DISCAPACIDAD|TO\s+\d).*", "", nom, flags=re.IGNORECASE).strip()
+        datos["nombre_titular"] = nom
+
+    # 3. DNI Titular
+    m_dni = re.search(r"DNI\s*(?:TITULAR)?[:\s]*([\d.]+)", texto, re.IGNORECASE)
+    if m_dni:
+        datos["dni_titular"] = limpiar_dni(m_dni.group(1))
+
+    # 4. Domicilio
+    m_dom = re.search(r"DOMICILIO[:\s]*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_dom:
+        dom = m_dom.group(1).strip()
+        dom = re.sub(r"^[_ \t\-]+", "", dom)
+        dom = re.sub(r"(?:TO\s+\d|BARRIO|CELULAR|LOCALIDAD|DPTO|FICHA|DDJJ|DISCAPACIDAD).*", "", dom, flags=re.IGNORECASE).strip()
+        datos["domicilio"] = dom
+
+    # 5. Discapacidad
+    m_disc = re.search(r"DISCAPACIDAD[:\s]*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_disc:
+        val_disc = m_disc.group(1).strip().upper()
+        if any(s in val_disc for s in ["SI", "SÍ"]):
+            datos["discapacidad"] = "SI"
+        elif "NO" in val_disc:
+            datos["discapacidad"] = "NO"
+        else:
+            datos["discapacidad"] = val_disc
+
+    # 6. Ingresos / Totales
+    m_tot = re.search(r"(?:Totales|Total)[:\s]*([\d.,]+)", texto, re.IGNORECASE)
+    if m_tot:
+        datos["ingresos_total"] = limpiar_monto(m_tot.group(1))
+
+    return datos
+
+
+def extraer_ddjj_de_imagen(contenido_bytes: bytes) -> dict:
     """
-    1. Ejecuta el extractor óptico legacy 'extraer_ddjj(contenido_bytes)'.
-    2. Ejecuta el agente validador 'validar_datos(datos_crudos)' para limpiar errores de OCR y auditar tolerancias.
-    3. Mapea 'datos_validados' al esquema Pydantic DatosDDJJ:
-       - 'dj_numero' -> numero_ddjj
-       - 'nombre_titular' -> nombre
-       - 'dni_titular' -> dni
-       - 'domicilio' -> domicilio_actual
-       - 'discapacidad' -> discapacidad
+    Procesa un archivo de imagen (.png, .jpg, .jpeg) directamente
+    mediante PIL y EasyOCR, sin interactuar con PDFPlumber.
     """
-    datos_crudos = extraer_ddjj(contenido_bytes)
+    imagen = Image.open(io.BytesIO(contenido_bytes))
+    if imagen.mode != "RGB":
+        imagen = imagen.convert("RGB")
+    img_np = np.array(imagen)
+
+    texto = ""
+    try:
+        reader = get_easyocr_reader()
+        lineas = reader.readtext(img_np, detail=0, paragraph=False)
+        texto = "\n".join(lineas)
+    except Exception:
+        pass
+
+    # Respaldo de seguridad con PyTesseract si EasyOCR no generó suficiente texto
+    if len(texto.strip()) < 20:
+        try:
+            import pytesseract
+            texto_tess = pytesseract.image_to_string(imagen, lang="spa")
+            if len(texto_tess.strip()) > len(texto.strip()):
+                texto = texto_tess
+        except Exception:
+            pass
+
+    return _extraer_campos_de_texto(texto)
+
+
+def es_archivo_imagen(filename: str = "", contenido_bytes: bytes = b"") -> bool:
+    """Determina si el archivo es una imagen a partir de su extensión o magic bytes."""
+    nombre = (filename or "").lower().strip()
+    if any(nombre.endswith(ext) for ext in [".png", ".jpg", ".jpeg"]):
+        return True
+    if nombre.endswith(".pdf"):
+        return False
+    # Detección por firmas de bytes (PNG: \x89PNG, JPEG: \xff\xd8)
+    if contenido_bytes.startswith(b"\x89PNG") or contenido_bytes.startswith(b"\xff\xd8"):
+        return True
+    return False
+
+
+# =============================================================================
+# FASE 1: PROCESAMIENTO Y EXTRACCIÓN DE LA DDJJ (PDF E IMÁGENES)
+# =============================================================================
+def procesar_documento_ddjj(contenido_bytes: bytes, filename: str = "") -> DatosDDJJ:
+    """
+    Procesa un documento de Declaración Jurada en formato PDF o Imagen (PNG, JPG, JPEG):
+    1. Si es imagen, ejecuta directamente el OCR en memoria vía PIL y EasyOCR.
+    2. Si es PDF, ejecuta el pipeline híbrido (PDFPlumber + EasyOCR).
+    3. Pasa el resultado por el agente validador y mapea a DatosDDJJ.
+    """
+    if es_archivo_imagen(filename, contenido_bytes):
+        datos_crudos = extraer_ddjj_de_imagen(contenido_bytes)
+    else:
+        datos_crudos = extraer_ddjj(contenido_bytes)
+
     datos_validados = validar_datos(datos_crudos)
 
     return DatosDDJJ(
@@ -43,6 +178,11 @@ def procesar_pdf_ddjj(contenido_bytes: bytes) -> DatosDDJJ:
         discapacidad=datos_validados.get("discapacidad"),
         fecha_inscripcion=datos_validados.get("fecha_inscripcion")
     )
+
+
+def procesar_pdf_ddjj(contenido_bytes: bytes, filename: str = "documento.pdf") -> DatosDDJJ:
+    """Alias retrocompatible para procesamiento de documentos DDJJ."""
+    return procesar_documento_ddjj(contenido_bytes, filename=filename)
 
 
 # =============================================================================
