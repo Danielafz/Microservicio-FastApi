@@ -1,7 +1,16 @@
 import io
 import json
 import requests
-import pymupdf
+
+try:
+    from reportlab.pdfgen import canvas
+except ImportError:
+    canvas = None
+
+try:
+    import pymupdf
+except ImportError:
+    pymupdf = None
 
 BASE_URL = "http://127.0.0.1:8000"
 
@@ -10,22 +19,36 @@ def crear_pdf_ddjj_en_memoria() -> bytes:
     Genera un PDF de prueba directamente en memoria sin depender de archivos
     externos del disco, para validar el endpoint /autocompletar-ddjj.
     """
-    doc = pymupdf.open()
-    page = doc.new_page()
-    contenido = (
-        "INSTITUTO PROVINCIAL DE VIVIENDA Y URBANISMO - IPVU\n"
-        "REGISTRO DE DEMANDANTES - FICHA DE INSCRIPCIÓN\n\n"
-        "FECHA DE INSCRIPCIÓN: 15/04/2023\n"
-        "DDJJ N°: 12345\n"
-        "NOMBRE TITULAR: Carlos Morales\n"
-        "DNI TITULAR: 34.567.890\n"
-        "DOMICILIO: Calle Libertad 742\n"
-        "DISCAPACIDAD: NO\n"
-    )
-    page.insert_text((50, 72), contenido, fontsize=11)
-    pdf_bytes = doc.tobytes()
-    doc.close()
-    return pdf_bytes
+    lineas = [
+        "INSTITUTO PROVINCIAL DE VIVIENDA Y URBANISMO - IPVU",
+        "REGISTRO DE DEMANDANTES - FICHA DE INSCRIPCIÓN",
+        "",
+        "FECHA DE INSCRIPCIÓN: 15/04/2023",
+        "DDJJ N°: 12345",
+        "NOMBRE TITULAR: Carlos Morales",
+        "DNI TITULAR: 34.567.890",
+        "DOMICILIO: Calle Libertad 742",
+        "DISCAPACIDAD: NO",
+    ]
+    if canvas:
+        buffer = io.BytesIO()
+        c = canvas.Canvas(buffer)
+        t = c.beginText(50, 750)
+        t.setFont("Helvetica", 11)
+        for linea in lineas:
+            t.textLine(linea)
+        c.drawText(t)
+        c.save()
+        return buffer.getvalue()
+    elif pymupdf:
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_text((50, 72), "\n".join(lineas), fontsize=11)
+        pdf_bytes = doc.tobytes()
+        doc.close()
+        return pdf_bytes
+    else:
+        raise RuntimeError("Se requiere reportlab o pymupdf para generar el PDF de prueba.")
 
 
 if __name__ == "__main__":
