@@ -10,7 +10,7 @@
 Microservicio backend desarrollado en **Python** y **FastAPI** para el **Instituto Provincial de Vivienda y Urbanismo (IPVU)**. Su propósito es modernizar, automatizar y agilizar los procesos de fiscalización y cruce documental de expedientes habitacionales de demandantes, reduciendo drásticamente los tiempos de carga manual y minimizando errores humanos en la detección de irregularidades.
 
 El sistema funciona como un **asistente en dos etapas desacopladas**:
-1. **Motor Óptico de Lectura (OCR)** para autocompletar formularios digitales a partir de Declaraciones Juradas (DDJJ) físicas escaneadas.
+1. **Motor Óptico de Lectura (OCR)** para autocompletar formularios digitales a partir de Declaraciones Juradas (DDJJ) físicas o fotografías (PDF, PNG, JPG, JPEG).
 2. **Auditor Lógico de Inconsistencias (Motor de Semáforo)** para cotejar las declaraciones juradas contra los informes socio-habitacionales elaborados en territorio por trabajadoras sociales.
 
 ---
@@ -49,9 +49,9 @@ sequenceDiagram
 
     rect rgb(240, 248, 255)
     note over IPVU, Engine: FASE 1: LECTURA Y AUTOCOMPLETADO
-    IPVU->>Front: 1. Adjunta PDF de DDJJ física
+    IPVU->>Front: 1. Adjunta DDJJ física (PDF o Imagen PNG, JPG, JPEG)
     Front->>API: 2. POST /autocompletar-ddjj (multipart/form-data)
-    API->>Engine: Procesa bytes en RAM (PDFPlumber / EasyOCR / PyMuPDF)
+    API->>Engine: Procesa bytes en RAM (PDFPlumber/PyMuPDF para PDF; EasyOCR/Pillow para imágenes)
     Engine-->>API: Diccionario normalizado y validado
     API-->>Front: 3. JSON con DatosDDJJ
     Front->>IPVU: 4. Autocompleta los casilleros en pantalla
@@ -69,10 +69,10 @@ sequenceDiagram
 ```
 
 ### Fase 1: Autocompletado de DDJJ (OCR Híbrido)
-- **Carga en Memoria RAM**: El archivo binario no se persiste en disco, garantizando eficiencia y protección de datos sensibles.
-- **Estrategia Dual de Extracción**:
-  - Si el documento contiene texto digital embebido, `pdfplumber` extrae texto estructurado y tablas de ingresos/integrantes en milisegundos.
-  - Si el documento es un escaneo físico o fotocopia, el pipeline procesa las páginas a 200 DPI y delega en `EasyOCR` / `pytesseract` con diccionario en español (`spa`).
+- **Carga en Memoria RAM**: El archivo binario no se persiste en disco, garantizando eficiencia y protección de datos sensibles. Admite documentos en formato **PDF** e imágenes directas (**PNG, JPG, JPEG**).
+- **Estrategia Adaptativa de Extracción**:
+  - Para **imágenes directas o capturas** (`.png`, `.jpg`, `.jpeg`): Se cargan en memoria con `Pillow` y se procesan directamente mediante `EasyOCR` (con fallback de `pytesseract`), evitando invocar `pdfplumber`.
+  - Para **documentos PDF** (`.pdf`): Si el documento contiene texto digital embebido, `pdfplumber` extrae texto y tablas estructuradas. Si es un escaneo rasterizado, el pipeline convierte páginas a imágenes a 200 DPI y delega en `EasyOCR` / `pytesseract`.
 - **Validación y Mapeo**: Los datos crudos pasan por el agente validador y se transforman en el modelo tipado `DatosDDJJ`.
 
 ### Fase 2: Auditoría y Cálculo del Semáforo
@@ -125,7 +125,7 @@ Permite verificar la disponibilidad operativa del microservicio y monitoreo de u
 ---
 
 ### POST `/autocompletar-ddjj` (Fase 1)
-Recibe el documento de la Declaración Jurada (PDF o Imagen), aplica el pipeline de lectura óptica en memoria y devuelve los campos estructurados.
+Recibe el documento de la Declaración Jurada en formato PDF o imagen (PNG, JPG, JPEG), aplica el pipeline de lectura óptica en memoria y devuelve los campos estructurados.
 
 - **Content-Type**: `multipart/form-data`
 - **Parámetros**:

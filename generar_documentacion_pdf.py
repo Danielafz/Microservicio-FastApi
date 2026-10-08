@@ -287,9 +287,9 @@ def generar_pdf(ruta_salida="Documentacion_API_IPVU.pdf"):
     fases_arq = [
         [
             Paragraph("<b>Fase 1: Autocompletado de DDJJ (OCR Híbrido)</b>", estilo_cuerpo_negrita),
-            Paragraph("El operador sube el archivo PDF escaneado de la DDJJ física. "
-                      "La API recibe el flujo binario en memoria RAM (sin persistir en disco), ejecuta el pipeline óptico híbrido "
-                      "(PDFPlumber para texto vectorial y EasyOCR / PyMuPDF para imágenes escaneadas) y mapea los datos al esquema <code>DatosDDJJ</code>. "
+            Paragraph("El operador sube el archivo de la DDJJ física en formato PDF o imagen (PNG, JPG, JPEG). "
+                      "La API recibe el flujo binario en memoria RAM (sin persistir en disco), ejecuta el pipeline óptico adecuado "
+                      "(PDFPlumber / PyMuPDF para PDFs y EasyOCR / Pillow para escaneos o fotografías directas) y mapea los datos al esquema <code>DatosDDJJ</code>. "
                       "El frontend recibe este JSON y precarga automáticamente el formulario en pantalla.", estilo_cuerpo)
         ],
         [
@@ -351,7 +351,7 @@ def generar_pdf(ruta_salida="Documentacion_API_IPVU.pdf"):
         ],
         [
             Paragraph("<b>POST</b><br/><code>/autocompletar-ddjj</code>", estilo_cuerpo),
-            Paragraph("<b>multipart/form-data</b><br/>Campo: <code>archivo</code> (o alias <code>file</code>).<br/>Formatos: PDF, PNG, JPG, JPEG.", estilo_cuerpo),
+            Paragraph("<b>multipart/form-data</b><br/>Campo: <code>archivo</code> (o alias <code>file</code>).<br/>Admite archivos: <code>.pdf</code>, <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>.", estilo_cuerpo),
             Paragraph("<b>200 OK:</b> Modelo <code>DatosDDJJ</code> (JSON extraído y validado).<br/><b>400 Bad Request:</b> Formato no admitido o archivo vacío (0 bytes).<br/><b>500 Internal Error:</b> Fallo de rasterización u OCR.", estilo_cuerpo)
         ],
         [
