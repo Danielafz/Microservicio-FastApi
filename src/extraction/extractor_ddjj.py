@@ -113,7 +113,7 @@ def extraer_ddjj(archivo_bytes: bytes) -> dict:
         nom = m_nom.group(1).strip()
         nom = re.sub(r"(?:DNI|CELULAR|TEL|DOMICILIO|FECHA|TO\s+\d).*", "", nom, flags=re.IGNORECASE).strip()
         datos["nombre_titular"] = nom
-        partes_nom = nom.split()
+        partes_nom = nom.replace(",", " ").split()
         if len(partes_nom) == 1:
             datos["nombre"] = partes_nom[0]
             datos["apellido"] = None

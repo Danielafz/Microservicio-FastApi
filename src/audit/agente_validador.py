@@ -12,6 +12,17 @@ def normalizar_texto(texto) -> str:
         return ""
     return str(texto).strip().lower()
 
+def limpiar_estado_semaforo(estado) -> str:
+    """Retorna únicamente 'VERDE', 'AMARILLO' o 'ROJO' sin emojis ni espacios adicionales."""
+    e = str(estado or "").upper().strip()
+    if "ROJO" in e:
+        return "ROJO"
+    elif "AMARILLO" in e:
+        return "AMARILLO"
+    elif "VERDE" in e:
+        return "VERDE"
+    return "VERDE"
+
 def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
     resultados = []
     alertas_nl = []
@@ -197,12 +208,16 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
     })
 
     jerarquia = {ROJO: 3, AMARILLO: 2, VERDE: 1, SIN_DATO: 0}
-    veredicto_global = max(resultados, key=lambda r: jerarquia.get(r["resultado"], 0))["resultado"]
+    veredicto_raw = max(resultados, key=lambda r: jerarquia.get(r["resultado"], 0))["resultado"]
+    veredicto_global = limpiar_estado_semaforo(veredicto_raw)
 
-    if veredicto_global == VERDE:
+    if veredicto_global == "VERDE":
         diagnostico_nl = "Expediente plenamente consistente: no se detectaron irregularidades documentales."
-    elif veredicto_global == AMARILLO and not alertas_nl:
+    elif veredicto_global == "AMARILLO" and not alertas_nl:
         diagnostico_nl = "Expediente con observaciones formales leves sujetas a constatación administrativa."
+    else:
+        diagnostico_nl = " ".join(alertas_nl)
+
     return resultados, veredicto_global, diagnostico_nl
 
 
@@ -221,9 +236,9 @@ def validar_datos(datos: dict) -> dict:
     elif "numero_ddjj" in res and "dj_numero" not in res:
         res["dj_numero"] = res["numero_ddjj"]
 
-    # 2. Estandarizar nombre y apellido
+    # 2. Estandarizar nombre y apellido con reemplazo previo de comas
     if ("nombre" not in res or not res["nombre"]) and res.get("nombre_titular"):
-        nom = str(res["nombre_titular"]).strip()
+        nom = str(res["nombre_titular"]).replace(",", " ").strip()
         partes = nom.split()
         if len(partes) == 1:
             res["nombre"] = partes[0]
@@ -231,6 +246,11 @@ def validar_datos(datos: dict) -> dict:
         elif len(partes) >= 2:
             res["nombre"] = " ".join(partes[:-1])
             res["apellido"] = partes[-1]
+    
+    if res.get("nombre") and isinstance(res["nombre"], str):
+        res["nombre"] = res["nombre"].replace(",", " ").strip()
+    if res.get("apellido") and isinstance(res["apellido"], str):
+        res["apellido"] = res["apellido"].replace(",", " ").strip()
 
     # 3. Estandarizar dni_titular
     if "dni" in res and "dni_titular" not in res:

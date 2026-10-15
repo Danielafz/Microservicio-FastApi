@@ -28,18 +28,37 @@ except ImportError:
 # =============================================================================
 # FUNCIONES AUXILIARES DE NORMALIZACIÓN
 # =============================================================================
+def limpiar_semaforo(valor: Optional[str]) -> str:
+    """
+    Retorna estrictamente el string limpio: 'VERDE', 'AMARILLO' o 'ROJO'
+    sin emojis ni caracteres adicionales para cumplir con el contrato del esquema.
+    """
+    v = str(valor or "").upper().strip()
+    if "ROJO" in v:
+        return "ROJO"
+    elif "AMARILLO" in v:
+        return "AMARILLO"
+    elif "VERDE" in v:
+        return "VERDE"
+    return "VERDE"
+
+
 def separar_nombre_apellido(nombre_completo: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     """
     Separa una cadena de nombre completo en (nombre, apellido).
+    Realiza un .replace(",", " ") previo al .split() para evitar que comas
+    de separación queden pegadas a los nombres.
     Ejemplos:
       - 'Carlos Morales' -> ('Carlos', 'Morales')
+      - 'Morales, Carlos' -> ('Morales', 'Carlos')
       - 'Juan Carlos Morales' -> ('Juan Carlos', 'Morales')
       - 'Carlos' -> ('Carlos', None)
       - None -> (None, None)
     """
     if not nombre_completo:
         return None, None
-    partes = str(nombre_completo).strip().split()
+    texto_limpio = str(nombre_completo).replace(",", " ").strip()
+    partes = texto_limpio.split()
     if not partes:
         return None, None
     if len(partes) == 1:
@@ -158,16 +177,6 @@ def extraer_ddjj_de_imagen(contenido_bytes: bytes) -> dict:
     except Exception:
         pass
 
-    # Respaldo de seguridad con PyTesseract si EasyOCR no generó suficiente texto
-    if len(texto.strip()) < 20:
-        try:
-            import pytesseract
-            texto_tess = pytesseract.image_to_string(imagen, lang="spa")
-            if len(texto_tess.strip()) > len(texto.strip()):
-                texto = texto_tess
-        except Exception:
-            pass
-
     return _extraer_campos_de_texto(texto)
 
 
@@ -207,6 +216,11 @@ def procesar_documento_ddjj(contenido_bytes: bytes, filename: str = "") -> Datos
         nom_p, ape_p = separar_nombre_apellido(datos_validados.get("nombre_titular"))
         nombre = nombre or nom_p
         apellido = apellido or ape_p
+
+    if nombre:
+        nombre = str(nombre).replace(",", " ").strip()
+    if apellido:
+        apellido = str(apellido).replace(",", " ").strip()
 
     return DatosDDJJ(
         numero_ddjj=datos_validados.get("numero_ddjj") or datos_validados.get("dj_numero"),
@@ -302,4 +316,4 @@ def comparar_expediente(ddjj: DatosDDJJ, informe: DatosInformeSocial) -> Tuple[s
     else:
         semaforo = "AMARILLO"
 
-    return semaforo, inconsistencias
+    return limpiar_semaforo(semaforo), inconsistencias
