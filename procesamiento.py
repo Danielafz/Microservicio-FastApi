@@ -26,15 +26,41 @@ except ImportError:
 
 
 # =============================================================================
+# FUNCIONES AUXILIARES DE NORMALIZACIÓN
+# =============================================================================
+def separar_nombre_apellido(nombre_completo: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Separa una cadena de nombre completo en (nombre, apellido).
+    Ejemplos:
+      - 'Carlos Morales' -> ('Carlos', 'Morales')
+      - 'Juan Carlos Morales' -> ('Juan Carlos', 'Morales')
+      - 'Carlos' -> ('Carlos', None)
+      - None -> (None, None)
+    """
+    if not nombre_completo:
+        return None, None
+    partes = str(nombre_completo).strip().split()
+    if not partes:
+        return None, None
+    if len(partes) == 1:
+        return partes[0], None
+    return " ".join(partes[:-1]), partes[-1]
+
+
+# =============================================================================
 # EXTRACCIÓN DIRECTA PARA IMÁGENES (PNG, JPG, JPEG)
 # =============================================================================
 def _extraer_campos_de_texto(texto: str) -> dict:
     """Extrae los campos de la DDJJ a partir del texto plano reconocido por OCR."""
     datos = {
+        "numero_ddjj": None,
         "dj_numero": None,
         "fecha_inscripcion": None,
+        "nombre": None,
+        "apellido": None,
         "nombre_titular": None,
         "dni_titular": None,
+        "domicilio_actual": None,
         "domicilio": None,
         "integrantes": [],
         "cantidad_integrantes": 0,
@@ -45,7 +71,9 @@ def _extraer_campos_de_texto(texto: str) -> dict:
     # 1. DJ N°
     m_dj = re.search(r"DDJJ\s*(?:N[°o]?:?|N:?|N)?\s*(\d+)", texto, re.IGNORECASE)
     if m_dj:
-        datos["dj_numero"] = m_dj.group(1).strip()
+        val_dj = m_dj.group(1).strip()
+        datos["numero_ddjj"] = val_dj
+        datos["dj_numero"] = val_dj
 
     # 1.1 Fecha de Inscripción
     fecha_encontrada = None
@@ -67,24 +95,30 @@ def _extraer_campos_de_texto(texto: str) -> dict:
         fecha_limpia = re.sub(r"[\.\-]", "/", fecha_limpia)
         datos["fecha_inscripcion"] = fecha_limpia
 
-    # 2. Nombre Titular
+    # 2. Nombre Titular (separación en nombre y apellido)
     m_nom = re.search(r"NOMBRE\s+TITULAR[:\s]*([^\n\r]+)", texto, re.IGNORECASE)
     if m_nom:
         nom = m_nom.group(1).strip()
         nom = re.sub(r"(?:DNI|CELULAR|TEL|DOMICILIO|FECHA|DISCAPACIDAD|TO\s+\d).*", "", nom, flags=re.IGNORECASE).strip()
         datos["nombre_titular"] = nom
+        nom_p, ape_p = separar_nombre_apellido(nom)
+        datos["nombre"] = nom_p
+        datos["apellido"] = ape_p
 
     # 3. DNI Titular
     m_dni = re.search(r"DNI\s*(?:TITULAR)?[:\s]*([\d.]+)", texto, re.IGNORECASE)
     if m_dni:
-        datos["dni_titular"] = limpiar_dni(m_dni.group(1))
+        val_dni = limpiar_dni(m_dni.group(1))
+        datos["dni_titular"] = val_dni
+        datos["dni"] = val_dni
 
-    # 4. Domicilio
+    # 4. Domicilio Actual
     m_dom = re.search(r"DOMICILIO[:\s]*([^\n\r]+)", texto, re.IGNORECASE)
     if m_dom:
         dom = m_dom.group(1).strip()
         dom = re.sub(r"^[_ \t\-]+", "", dom)
         dom = re.sub(r"(?:TO\s+\d|BARRIO|CELULAR|LOCALIDAD|DPTO|FICHA|DDJJ|DISCAPACIDAD).*", "", dom, flags=re.IGNORECASE).strip()
+        datos["domicilio_actual"] = dom
         datos["domicilio"] = dom
 
     # 5. Discapacidad
@@ -158,7 +192,7 @@ def procesar_documento_ddjj(contenido_bytes: bytes, filename: str = "") -> Datos
     Procesa un documento de Declaración Jurada en formato PDF o Imagen (PNG, JPG, JPEG):
     1. Si es imagen, ejecuta directamente el OCR en memoria vía PIL y EasyOCR.
     2. Si es PDF, ejecuta el pipeline híbrido (PDFPlumber + EasyOCR).
-    3. Pasa el resultado por el agente validador y mapea a DatosDDJJ.
+    3. Pasa el resultado por el agente validador y mapea a DatosDDJJ normalizado.
     """
     if es_archivo_imagen(filename, contenido_bytes):
         datos_crudos = extraer_ddjj_de_imagen(contenido_bytes)
@@ -167,13 +201,20 @@ def procesar_documento_ddjj(contenido_bytes: bytes, filename: str = "") -> Datos
 
     datos_validados = validar_datos(datos_crudos)
 
+    nombre = datos_validados.get("nombre")
+    apellido = datos_validados.get("apellido")
+    if (not nombre or not apellido) and datos_validados.get("nombre_titular"):
+        nom_p, ape_p = separar_nombre_apellido(datos_validados.get("nombre_titular"))
+        nombre = nombre or nom_p
+        apellido = apellido or ape_p
+
     return DatosDDJJ(
-        numero_ddjj=datos_validados.get("dj_numero"),
-        nombre=datos_validados.get("nombre_titular"),
-        apellido=datos_validados.get("apellido"),
-        dni=datos_validados.get("dni_titular"),
+        numero_ddjj=datos_validados.get("numero_ddjj") or datos_validados.get("dj_numero"),
+        nombre=nombre,
+        apellido=apellido,
+        dni_titular=datos_validados.get("dni_titular") or datos_validados.get("dni"),
         telefono=datos_validados.get("telefono"),
-        domicilio_actual=datos_validados.get("domicilio"),
+        domicilio_actual=datos_validados.get("domicilio_actual") or datos_validados.get("domicilio"),
         email=datos_validados.get("email"),
         discapacidad=datos_validados.get("discapacidad"),
         fecha_inscripcion=datos_validados.get("fecha_inscripcion")

@@ -37,10 +37,14 @@ def limpiar_monto(texto: str) -> float:
 
 def extraer_ddjj(archivo_bytes: bytes) -> dict:
     datos = {
+        "numero_ddjj": None,
         "dj_numero": None,
         "fecha_inscripcion": None,
+        "nombre": None,
+        "apellido": None,
         "nombre_titular": None,
         "dni_titular": None,
+        "domicilio_actual": None,
         "domicilio": None,
         "integrantes": [],
         "cantidad_integrantes": 0,
@@ -72,7 +76,9 @@ def extraer_ddjj(archivo_bytes: bytes) -> dict:
     # 1. DJ N°
     m_dj = re.search(r"DDJJ\s*(?:N[°o]?:?|N:?)\s*(\d+)", texto, re.IGNORECASE)
     if m_dj:
-        datos["dj_numero"] = m_dj.group(1).strip()
+        val_dj = m_dj.group(1).strip()
+        datos["numero_ddjj"] = val_dj
+        datos["dj_numero"] = val_dj
 
     # 1.1 Fecha de Inscripción (Búsqueda en cascada ultra-robusta)
     fecha_encontrada = None
@@ -107,6 +113,13 @@ def extraer_ddjj(archivo_bytes: bytes) -> dict:
         nom = m_nom.group(1).strip()
         nom = re.sub(r"(?:DNI|CELULAR|TEL|DOMICILIO|FECHA|TO\s+\d).*", "", nom, flags=re.IGNORECASE).strip()
         datos["nombre_titular"] = nom
+        partes_nom = nom.split()
+        if len(partes_nom) == 1:
+            datos["nombre"] = partes_nom[0]
+            datos["apellido"] = None
+        elif len(partes_nom) >= 2:
+            datos["nombre"] = " ".join(partes_nom[:-1])
+            datos["apellido"] = partes_nom[-1]
 
     # 3. DNI Titular
     m_dni = re.search(r"DNI\s+TITULAR:\s*([\d.]+)", texto, re.IGNORECASE)
@@ -120,6 +133,7 @@ def extraer_ddjj(archivo_bytes: bytes) -> dict:
         dom = re.sub(r"^[_ \t\-]+", "", dom)
         dom = re.sub(r"(?:TO\s+\d|BARRIO|CELULAR|LOCALIDAD|DPTO|FICHA|DDJJ).*", "", dom, flags=re.IGNORECASE).strip()
         datos["domicilio"] = dom
+        datos["domicilio_actual"] = dom
 
     # 5. Integrantes e Ingresos
     integrantes = []

@@ -17,8 +17,8 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
     alertas_nl = []
 
     # 1. DJ N°
-    dj_ddjj = ddjj.get("dj_numero")
-    dj_inf = informe.get("dj_numero")
+    dj_ddjj = ddjj.get("numero_ddjj") or ddjj.get("dj_numero")
+    dj_inf = informe.get("dj_n") or informe.get("dj_numero")
     if not dj_ddjj or not dj_inf:
         res_dj = SIN_DATO
         det_dj = "No se pudo constatar el número en uno o ambos legajos."
@@ -39,8 +39,8 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
     })
 
     # 2. DNI Titular con tolerancia OCR
-    dni_ddjj = re.sub(r"\D", "", str(ddjj.get("dni_titular") or ""))
-    dni_inf = re.sub(r"\D", "", str(informe.get("dni_titular") or ""))
+    dni_ddjj = re.sub(r"\D", "", str(ddjj.get("dni_titular") or ddjj.get("dni") or ""))
+    dni_inf = re.sub(r"\D", "", str(informe.get("dni_titular") or informe.get("dni") or ""))
 
     if not dni_ddjj or not dni_inf:
         res_dni = AMARILLO if (dni_ddjj and not dni_inf) else SIN_DATO
@@ -68,15 +68,15 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
     })
 
     # 3. Nombre y Domicilio (Fuzzy Matching)
+    nombre_ddjj_completo = ddjj.get("nombre_titular") or f"{ddjj.get('nombre', '')} {ddjj.get('apellido', '')}".strip() or None
+    domicilio_ddjj_completo = ddjj.get("domicilio_actual") or ddjj.get("domicilio")
+
     campos_fuzzy = [
-        ("Nombre Titular", "nombre_titular"),
-        ("Domicilio", "domicilio")
+        ("Nombre Titular", nombre_ddjj_completo, informe.get("nombre_titular") or f"{informe.get('nombre', '')} {informe.get('apellido', '')}".strip() or None),
+        ("Domicilio", domicilio_ddjj_completo, informe.get("domicilio") or informe.get("domicilio_actual"))
     ]
 
-    for etiqueta, clave in campos_fuzzy:
-        val_ddjj = ddjj.get(clave)
-        val_inf = informe.get(clave)
-
+    for etiqueta, val_ddjj, val_inf in campos_fuzzy:
         if not val_ddjj or not val_inf:
             resultados.append({
                 "campo": etiqueta,
@@ -203,7 +203,45 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
         diagnostico_nl = "Expediente plenamente consistente: no se detectaron irregularidades documentales."
     elif veredicto_global == AMARILLO and not alertas_nl:
         diagnostico_nl = "Expediente con observaciones formales leves sujetas a constatación administrativa."
-    else:
-        diagnostico_nl = " ".join(alertas_nl)
-
     return resultados, veredicto_global, diagnostico_nl
+
+
+def validar_datos(datos: dict) -> dict:
+    """
+    Audita, limpia y normaliza los datos extraídos de la DDJJ.
+    Asegura los campos estandarizados: numero_ddjj, nombre, apellido, dni_titular, domicilio_actual.
+    """
+    if not isinstance(datos, dict):
+        return {}
+    res = dict(datos)
+
+    # 1. Estandarizar numero_ddjj
+    if "dj_numero" in res and "numero_ddjj" not in res:
+        res["numero_ddjj"] = res["dj_numero"]
+    elif "numero_ddjj" in res and "dj_numero" not in res:
+        res["dj_numero"] = res["numero_ddjj"]
+
+    # 2. Estandarizar nombre y apellido
+    if ("nombre" not in res or not res["nombre"]) and res.get("nombre_titular"):
+        nom = str(res["nombre_titular"]).strip()
+        partes = nom.split()
+        if len(partes) == 1:
+            res["nombre"] = partes[0]
+            res["apellido"] = None
+        elif len(partes) >= 2:
+            res["nombre"] = " ".join(partes[:-1])
+            res["apellido"] = partes[-1]
+
+    # 3. Estandarizar dni_titular
+    if "dni" in res and "dni_titular" not in res:
+        res["dni_titular"] = res["dni"]
+    elif "dni_titular" in res and "dni" not in res:
+        res["dni"] = res["dni_titular"]
+
+    # 4. Estandarizar domicilio_actual
+    if "domicilio" in res and "domicilio_actual" not in res:
+        res["domicilio_actual"] = res["domicilio"]
+    elif "domicilio_actual" in res and "domicilio" not in res:
+        res["domicilio"] = res["domicilio_actual"]
+
+    return res

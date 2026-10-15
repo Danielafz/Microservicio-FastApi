@@ -13,7 +13,7 @@ class DatosDDJJ(BaseModel):
     numero_ddjj: Optional[str] = Field(None, description="Número de Declaración Jurada")
     nombre: Optional[str] = Field(None, description="Nombre del titular")
     apellido: Optional[str] = Field(None, description="Apellido del titular")
-    dni: Optional[str] = Field(None, description="DNI del titular")
+    dni_titular: Optional[str] = Field(None, description="DNI del titular")
     telefono: Optional[str] = Field(None, description="Teléfono de contacto")
     domicilio_actual: Optional[str] = Field(None, description="Domicilio actual declarado")
     email: Optional[str] = Field(None, description="Correo electrónico")

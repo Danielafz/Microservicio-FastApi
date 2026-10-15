@@ -372,7 +372,7 @@ def generar_pdf(ruta_salida="Documentacion_API_IPVU.pdf"):
 
     story.append(Spacer(1, 6))
     story.append(Paragraph("Estructura de Modelos Pydantic v2 (<code>schemas.py</code>):", estilo_h2))
-    story.append(Paragraph("• <b><code>DatosDDJJ</code>:</b> Campos opcionales <code>numero_ddjj</code>, <code>nombre</code>, <code>apellido</code>, <code>dni</code>, <code>telefono</code>, <code>domicilio_actual</code>, <code>email</code>, <code>discapacidad</code>, <code>fecha_inscripcion</code>. La tolerancia a nulos previene caídas del servicio ante documentos deteriorados.", estilo_bullet))
+    story.append(Paragraph("• <b><code>DatosDDJJ</code>:</b> Campos opcionales <code>numero_ddjj</code>, <code>nombre</code>, <code>apellido</code>, <code>dni_titular</code>, <code>telefono</code>, <code>domicilio_actual</code>, <code>email</code>, <code>discapacidad</code>, <code>fecha_inscripcion</code>. La tolerancia a nulos previene caídas del servicio ante documentos deteriorados.", estilo_bullet))
     story.append(Paragraph("• <b><code>DatosInformeSocial</code>:</b> Campos <code>profesional_actuante</code>, <code>caso_referencia</code>, <code>dj_n</code>, <code>domicilio</code>, <code>grupo_familiar_constituyente</code>, <code>situacion_habitacional</code>, <code>aspecto_economico</code>, <code>situacion_de_salud</code>, <code>nivel_de_estudios</code>, <code>relevamiento_vecinal</code>, <code>observaciones</code>.", estilo_bullet))
     story.append(Paragraph("• <b><code>Inconsistencia</code>:</b> Atributos <code>campo</code>, <code>valor_ddjj</code>, <code>valor_informe</code>, <code>descripcion</code> y <code>severidad</code> ('ALTA' o 'MEDIA').", estilo_bullet))
 

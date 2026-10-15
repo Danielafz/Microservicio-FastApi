@@ -139,9 +139,9 @@ Recibe el documento de la Declaración Jurada en formato PDF o imagen (PNG, JPG,
 ```json
 {
   "numero_ddjj": "12345",
-  "nombre": "Carlos Morales",
-  "apellido": null,
-  "dni": "34567890",
+  "nombre": "Carlos",
+  "apellido": "Morales",
+  "dni_titular": "34567890",
   "telefono": null,
   "domicilio_actual": "Calle Libertad 742",
   "email": null,
@@ -162,6 +162,9 @@ Cruza los datos de ambos legajos y emite el dictamen de auditoría con la lista 
   "id_tramite": "EXP-2026-9876",
   "datos_ddjj": {
     "numero_ddjj": "12345",
+    "nombre": "Carlos",
+    "apellido": "Morales",
+    "dni_titular": "34567890",
     "domicilio_actual": "Calle Libertad 742",
     "discapacidad": "NO"
   },
