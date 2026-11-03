@@ -213,9 +213,9 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
         alertas_nl.append("Discrepancia en situación de salud/discapacidad.")
 
     resultados.append({
-        "campo": "discapacidad / salud",
+        "campo": "Discapacidad / Salud",
         "ddjj": ddjj.get("discapacidad") or "—",
-        "informe": valor_informe_salud or "—",
+        "informe": informe.get("situacion_de_salud") or "—",
         "resultado": res_disc,
         "detalle": det_disc
     })
