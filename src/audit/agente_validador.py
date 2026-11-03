@@ -212,7 +212,6 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
         det_disc = f"Contradicción: DDJJ declara '{ddjj.get('discapacidad')}' e Informe consigna '{valor_informe_salud}'."
         alertas_nl.append("Discrepancia en situación de salud/discapacidad.")
 
-    # Registro normalizado de auditoría en salud/discapacidad
     resultados.append({
         "campo": "discapacidad / salud",
         "ddjj": ddjj.get("discapacidad") or "—",
