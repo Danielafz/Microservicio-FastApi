@@ -181,28 +181,41 @@ def auditar_expediente(ddjj: dict, informe: dict) -> tuple[list, str, str]:
     })
 
     # 6. Discapacidad / Salud
+    valor_informe_salud = informe.get("situacion_de_salud") or informe.get("discapacidad")
     disc_ddjj = str(ddjj.get("discapacidad") or "").strip().upper()
-    disc_inf = str(informe.get("discapacidad") or "").strip().lower()
+    disc_inf = str(valor_informe_salud or "").strip().lower()
 
-    ddjj_no = disc_ddjj in ("NO", "SD", "N", "SIN DISCAPACIDAD")
-    inf_no = "sin" in disc_inf or "no" in disc_inf or "ningun" in disc_inf
+    ddjj_no = (
+        disc_ddjj in ("NO", "SD", "N", "SIN DISCAPACIDAD", "NINGUNA", "NINGUNO", "NO DETECTADO", "—", "-", "")
+        or "SIN" in disc_ddjj
+        or "AUSENTE" in disc_ddjj
+        or "NINGUN" in disc_ddjj
+        or "NO" in disc_ddjj
+    )
+    inf_no = (
+        "sin" in disc_inf
+        or "no" in disc_inf
+        or "ausente" in disc_inf
+        or "ningun" in disc_inf
+        or "ningún" in disc_inf
+    )
 
     if ddjj_no and inf_no:
         res_disc = VERDE
         det_disc = "Ambos documentos consignan ausencia de discapacidad."
     elif not ddjj_no and not inf_no:
         res_disc = AMARILLO
-        det_disc = f"Situación especial informada: '{informe.get('discapacidad')}'. Requiere CUD."
+        det_disc = f"Situación especial informada: '{valor_informe_salud}'. Requiere CUD."
         alertas_nl.append("Se registra situación de salud/discapacidad especial; constatar CUD.")
     else:
         res_disc = ROJO
-        det_disc = f"Contradicción: DDJJ declara '{ddjj.get('discapacidad')}' e Informe consigna '{informe.get('discapacidad')}'."
+        det_disc = f"Contradicción: DDJJ declara '{ddjj.get('discapacidad')}' e Informe consigna '{valor_informe_salud}'."
         alertas_nl.append("Discrepancia en situación de salud/discapacidad.")
 
     resultados.append({
-        "campo": "Discapacidad",
+        "campo": "discapacidad / salud",
         "ddjj": ddjj.get("discapacidad") or "—",
-        "informe": informe.get("discapacidad") or "—",
+        "informe": valor_informe_salud or "—",
         "resultado": res_disc,
         "detalle": det_disc
     })
