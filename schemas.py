@@ -19,6 +19,8 @@ class DatosDDJJ(BaseModel):
     email: Optional[str] = Field(None, description="Correo electrónico")
     discapacidad: Optional[str] = Field(None, description="Declaración de discapacidad")
     fecha_inscripcion: Optional[str] = Field(None, description="Fecha de inscripción")
+    localidad: Optional[str] = Field(None, description="Localidad del titular")
+    departamento: Optional[str] = Field(None, description="Departamento del titular")
 
 
 class DatosInformeSocial(BaseModel):

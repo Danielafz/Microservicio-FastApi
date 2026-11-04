@@ -75,6 +75,8 @@ def _extraer_campos_de_texto(texto: str) -> dict:
         "numero_ddjj": None,
         "dj_numero": None,
         "fecha_inscripcion": None,
+        "localidad": None,
+        "departamento": None,
         "nombre": None,
         "apellido": None,
         "nombre_titular": None,
@@ -139,6 +141,19 @@ def _extraer_campos_de_texto(texto: str) -> dict:
         dom = re.sub(r"(?:TO\s+\d|BARRIO|CELULAR|LOCALIDAD|DPTO|FICHA|DDJJ|DISCAPACIDAD).*", "", dom, flags=re.IGNORECASE).strip()
         datos["domicilio_actual"] = dom
         datos["domicilio"] = dom
+    
+    # 4.1. Localidad y Departamento
+    m_loc = re.search(r"LOCALIDAD:\s*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_loc:
+        loc = m_loc.group(1).strip()
+        loc = re.sub(r"(?:DPTO|BARRIO|CELULAR|TEL).*", "", loc, flags=re.IGNORECASE).strip()
+        datos["localidad"] = loc or None
+
+    m_dpto = re.search(r"DPTO:\s*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_dpto:
+        dpto = m_dpto.group(1).strip()
+        dpto = re.sub(r"(?:BARRIO|LOCALIDAD|CELULAR|TEL).*", "", dpto, flags=re.IGNORECASE).strip()
+        datos["departamento"] = dpto or None
 
     # 5. Discapacidad
     m_disc = re.search(r"DISCAPACIDAD[:\s]*([^\n\r]+)", texto, re.IGNORECASE)
@@ -231,7 +246,10 @@ def procesar_documento_ddjj(contenido_bytes: bytes, filename: str = "") -> Datos
         domicilio_actual=datos_validados.get("domicilio_actual") or datos_validados.get("domicilio"),
         email=datos_validados.get("email"),
         discapacidad=datos_validados.get("discapacidad"),
-        fecha_inscripcion=datos_validados.get("fecha_inscripcion")
+        fecha_inscripcion=datos_validados.get("fecha_inscripcion"),
+        localidad=datos_validados.get("localidad"),
+        departamento=datos_validados.get("departamento")
+        
     )
 
 
@@ -289,17 +307,24 @@ def comparar_expediente(ddjj: DatosDDJJ, informe: DatosInformeSocial) -> Tuple[s
             severidad="MEDIA"
         ))
 
-    # 3. Regla MEDIA: discapacidad en DDJJ dice 'ninguna' o 'no' y situacion_de_salud contiene alertas
+    # 3. Regla MEDIA: discapacidad en DDJJ vs Informe Social (Comparación Global Sí/No)
     disc_ddjj = limpiar(ddjj.discapacidad)
     salud_inf = limpiar(informe.situacion_de_salud)
-    alertas = ["discapacidad", "motriz", "invalidez", "cronica"]
 
-    if disc_ddjj in ["ninguna", "no", "no detectado", ""] and any(p in salud_inf for p in alertas):
+    # Convertimos a booleanos simples para aislar solo la afirmación inicial
+    ddjj_tiene_disc = disc_ddjj in ["si", "sí", "s"]
+    
+    # Busca si el texto que llega de React incluye "si presenta" sin importar el nombre a la derecha
+    informe_tiene_disc = "si presenta" in salud_inf or "sí presenta" in salud_inf
+
+    # Compara unívocamente la existencia de discapacidad
+    if ddjj_tiene_disc != informe_tiene_disc:
         inconsistencias.append(Inconsistencia(
             campo="discapacidad / salud",
-            valor_ddjj=str(ddjj.discapacidad or "No"),
-            valor_informe=str(informe.situacion_de_salud),
-            descripcion="En la DDJJ se declaró sin discapacidad, pero el informe constató una condición médica o discapacidad.",
+            valor_ddjj=str(ddjj.discapacidad or "NO").upper(),
+            # Extraemos la primera parte del string para que el cartel de error sea legible
+            valor_informe=str(informe.situacion_de_salud).split("|")[0].strip() if informe.situacion_de_salud else "Sin dato",
+            descripcion="Discrepancia global: La existencia de discapacidad (Sí/No) no coincide entre la DDJJ y el Informe Social.",
             severidad="MEDIA"
         ))
 

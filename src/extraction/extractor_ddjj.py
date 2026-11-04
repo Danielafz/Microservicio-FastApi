@@ -40,6 +40,8 @@ def extraer_ddjj(archivo_bytes: bytes) -> dict:
         "numero_ddjj": None,
         "dj_numero": None,
         "fecha_inscripcion": None,
+        "localidad": None,
+        "departamento": None,
         "nombre": None,
         "apellido": None,
         "nombre_titular": None,
@@ -134,6 +136,16 @@ def extraer_ddjj(archivo_bytes: bytes) -> dict:
         dom = re.sub(r"(?:TO\s+\d|BARRIO|CELULAR|LOCALIDAD|DPTO|FICHA|DDJJ).*", "", dom, flags=re.IGNORECASE).strip()
         datos["domicilio"] = dom
         datos["domicilio_actual"] = dom
+
+# 4.5. Localidad y Departamento
+    m_loc = re.search(r"LOCALIDAD:\s*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_loc:
+        datos["localidad"] = m_loc.group(1).strip() or None
+
+    m_dpto = re.search(r"DPTO:\s*([^\n\r]+)", texto, re.IGNORECASE)
+    if m_dpto:
+        datos["departamento"] = m_dpto.group(1).strip() or None 
+
 
     # 5. Integrantes e Ingresos
     integrantes = []
